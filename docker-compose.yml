@@ -2,6 +2,8 @@
 #   Frontend : http://localhost:4200
 #   Backend  : http://localhost:8082
 #   MySQL    : localhost:3307 (root / root)
+#   Prometheus: http://localhost:9091
+#   Grafana   : http://localhost:3002 (admin / admin)
 #
 # Image names can be overridden (Jenkins sets them to the Docker Hub images):
 #   BACKEND_IMAGE, FRONTEND_IMAGE, IMAGE_TAG
@@ -59,8 +61,47 @@ services:
     networks:
       - gp-net
 
+  # ===== Monitoring =====
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    container_name: gp-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - backend
+    networks:
+      - gp-net
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    container_name: gp-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3002:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - gp-net
+
 volumes:
   mysql_data:
+  prometheus_data:
+  grafana_data:
 
 networks:
   gp-net:

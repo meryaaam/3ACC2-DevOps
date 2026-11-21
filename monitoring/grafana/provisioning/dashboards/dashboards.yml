@@ -1,0 +1,9 @@
+# Loads every JSON dashboard in /var/lib/grafana/dashboards
+apiVersion: 1
+providers:
+  - name: "spring-boot"
+    folder: "Spring Boot"
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

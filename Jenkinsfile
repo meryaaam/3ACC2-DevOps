@@ -102,8 +102,10 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                // Uses the images built above (BACKEND_IMAGE / FRONTEND_IMAGE / IMAGE_TAG)
-                sh 'docker compose -f docker-compose.yml up -d --no-build'
+                // Uses the images built above (BACKEND_IMAGE / FRONTEND_IMAGE / IMAGE_TAG).
+                // Only the app services: prometheus/grafana bind-mount config files by
+                // host path, which does not exist inside the Jenkins workspace.
+                sh 'docker compose -f docker-compose.yml up -d --no-build mysql backend frontend'
                 // Smoke test through the app network
                 sh '''
                     for i in $(seq 1 30); do
