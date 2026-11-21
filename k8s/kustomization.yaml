@@ -1,0 +1,9 @@
+# Apply everything:  kubectl apply -k k8s/
+# Change image tag:  kubectl -n gestionprojets set image deploy/backend backend=<image>:<tag>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 00-namespace.yaml
+  - 10-mysql.yaml
+  - 20-backend.yaml
+  - 30-frontend.yaml
