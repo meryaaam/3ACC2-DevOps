@@ -2,6 +2,12 @@
 #   Frontend : http://localhost:4200
 #   Backend  : http://localhost:8082
 #   MySQL    : localhost:3307 (root / root)
+#
+# Image names can be overridden (Jenkins sets them to the Docker Hub images):
+#   BACKEND_IMAGE, FRONTEND_IMAGE, IMAGE_TAG
+
+# Fixed project name: Jenkins (running from its workspace) updates these same containers
+name: 3acc2-meryamchouaiti
 
 services:
   mysql:
@@ -26,7 +32,7 @@ services:
 
   backend:
     build: ./backend
-    image: gestionprojets-backend:latest
+    image: ${BACKEND_IMAGE:-gestionprojets-backend}:${IMAGE_TAG:-latest}
     container_name: gp-backend
     restart: unless-stopped
     environment:
@@ -43,7 +49,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: gestionprojets-frontend:latest
+    image: ${FRONTEND_IMAGE:-gestionprojets-frontend}:${IMAGE_TAG:-latest}
     container_name: gp-frontend
     restart: unless-stopped
     ports:

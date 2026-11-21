@@ -1,0 +1,85 @@
+# Jenkins Configuration as Code — applied at every start.
+# Secrets come from environment variables (see jenkins.env / sonar.env, both git-ignored).
+
+jenkins:
+  systemMessage: "Gestion Projets - CI/CD (Jenkins as Code)"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              secret: "${SONAR_TOKEN}"
+              description: "SonarQube analysis token"
+          # github-creds and dockerhub-creds are added by hand in the UI
+          # (Manage Jenkins > Credentials) — see the phase notes.
+
+tool:
+  jdk:
+    installations:
+      - name: "JDK21"
+        home: "/opt/java/openjdk"
+  maven:
+    installations:
+      - name: "M3"
+        home: "/opt/maven"
+
+unclassified:
+  location:
+    url: "http://localhost:8085/"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "SonarQube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+
+jobs:
+  # Builds from the LOCAL repo (mounted read-only at /repo) — test without pushing
+  - script: >
+      pipelineJob('gestionprojets-local') {
+        description('Pipeline from the local git repo (/repo). Uses committed code only.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///repo') }
+                branch('*/feat/project-base')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+  # Builds from GitHub — works once you push the Jenkinsfile
+  - script: >
+      pipelineJob('gestionprojets-github') {
+        description('Pipeline from GitHub.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/meryaaam/3ACC2-DevOps.git')
+                  credentials('github-creds')
+                }
+                branch('*/feat/project-base')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }

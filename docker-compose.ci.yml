@@ -1,4 +1,4 @@
-# CI tooling (SonarQube now, Jenkins in the next phase).
+# CI tooling: SonarQube (http://localhost:9000) + Jenkins (http://localhost:8085).
 # Start:  docker compose -f docker-compose.ci.yml up -d
 # UI:     http://localhost:9000
 #
@@ -25,13 +25,40 @@ services:
     networks:
       - gp-net
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
       interval: 15s
       timeout: 5s
       retries: 20
       start_period: 60s
 
+  jenkins:
+    build: ./jenkins
+    image: gp-jenkins:latest
+    container_name: gp-jenkins
+    restart: unless-stopped
+    # root so the pipeline can use the host Docker socket (dev setup only)
+    user: root
+    env_file:
+      - ./sonar.env      # SONAR_TOKEN
+      - ./jenkins.env    # JENKINS_ADMIN_PASSWORD
+    environment:
+      JAVA_OPTS: >-
+        -Djenkins.install.runSetupWizard=false
+        -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true
+    ports:
+      - "8085:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/repo:ro      # local repo for the "gestionprojets-local" job
+    networks:
+      - gp-net
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+
 volumes:
+  jenkins_home:
   sonar_data:
   sonar_extensions:
   sonar_logs:
