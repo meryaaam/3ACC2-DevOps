@@ -1,0 +1,39 @@
+# CI tooling (SonarQube now, Jenkins in the next phase).
+# Start:  docker compose -f docker-compose.ci.yml up -d
+# UI:     http://localhost:9000
+#
+# Joins the app network (gp-net) so Maven/Jenkins containers on that network
+# can reach it at http://sonarqube:9000 — start the app stack first.
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    container_name: gp-sonarqube
+    restart: unless-stopped
+    environment:
+      # Docker Desktop's VM may have a low vm.max_map_count; skip ES bootstrap checks (dev only)
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    networks:
+      - gp-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
+
+networks:
+  gp-net:
+    external: true
+    name: 3acc2-meryamchouaiti_gp-net
