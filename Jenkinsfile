@@ -122,8 +122,39 @@ pipeline {
     }
 
     post {
-        success { echo "Deployed ${BACKEND_IMAGE}:${IMAGE_TAG} and ${FRONTEND_IMAGE}:${IMAGE_TAG}" }
-        failure { echo 'Pipeline failed - check the stage logs above.' }
+        success {
+            echo "Deployed ${BACKEND_IMAGE}:${IMAGE_TAG} and ${FRONTEND_IMAGE}:${IMAGE_TAG}"
+            script { notify('SUCCESS', '#2e7d32', false) }
+        }
+        failure {
+            echo 'Pipeline failed - check the stage logs above.'
+            script { notify('FAILURE', '#c62828', true) }   // attach the build log
+        }
+        fixed {
+            script { notify('FIXED', '#1565c0', false) }     // first success after a failure
+        }
         always  { sh 'docker image prune -f || true' }
     }
+}
+
+// HTML email via the Email Extension plugin. Recipients come from Jenkins config
+// ($DEFAULT_RECIPIENTS, set in jenkins.env) so no address is stored in git.
+def notify(String status, String color, boolean attachLog) {
+    def branch = env.BRANCH_NAME ?: 'local'
+    emailext(
+        to: '$DEFAULT_RECIPIENTS',
+        subject: "[Jenkins] ${status}: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+        mimeType: 'text/html',
+        attachLog: attachLog,
+        compressLog: attachLog,
+        body: """
+            <h2 style="color:${color};margin:0">${status}</h2>
+            <p><b>Job:</b> ${env.JOB_NAME} &nbsp; <b>Build:</b> #${env.BUILD_NUMBER} &nbsp; <b>Branch:</b> ${branch}</p>
+            <p><b>Duration:</b> ${currentBuild.durationString.replace(' and counting', '')}</p>
+            <p><b>Images:</b><br>${env.BACKEND_IMAGE}:${env.IMAGE_TAG}<br>${env.FRONTEND_IMAGE}:${env.IMAGE_TAG}</p>
+            <p><a href="${env.BUILD_URL}">Open build</a> &middot;
+               <a href="${env.BUILD_URL}console">Console log</a> &middot;
+               <a href="http://localhost:9000/dashboard?id=gestion-projets-backend">SonarQube report</a></p>
+        """
+    )
 }
