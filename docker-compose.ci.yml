@@ -5,6 +5,9 @@
 # Joins the app network (gp-net) so Maven/Jenkins containers on that network
 # can reach it at http://sonarqube:9000 — start the app stack first.
 
+# Separate project name so it never touches the app stack (no "orphan" warnings)
+name: gp-ci
+
 services:
   sonarqube:
     image: sonarqube:community
