@@ -1,0 +1,115 @@
+# Jenkins Configuration as Code — applied at every start.
+# Secrets come from environment variables (see jenkins.env / sonar.env, both git-ignored).
+
+jenkins:
+  systemMessage: "Gestion Projets - CI/CD (Jenkins as Code)"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              secret: "${SONAR_TOKEN}"
+              description: "SonarQube analysis token"
+          # CasC replaces the whole credential list at every start, so ALL
+          # credentials live here (values from jenkins.env, git-ignored).
+          # Credentials added only in the UI would be wiped on restart.
+          - usernamePassword:
+              scope: GLOBAL
+              id: "dockerhub-creds"
+              username: "${DOCKERHUB_USER}"
+              password: "${DOCKERHUB_TOKEN}"
+              description: "Docker Hub access token"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "github-creds"
+              username: "${GITHUB_USER}"
+              password: "${GITHUB_TOKEN}"
+              description: "GitHub personal access token"
+
+tool:
+  jdk:
+    installations:
+      - name: "JDK21"
+        home: "/opt/java/openjdk"
+  maven:
+    installations:
+      - name: "M3"
+        home: "/opt/maven"
+
+unclassified:
+  location:
+    url: "http://localhost:8085/"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "SonarQube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+
+jobs:
+  # Builds from the LOCAL repo (mounted read-only at /repo) — test without pushing
+  - script: >
+      pipelineJob('gestionprojets-local') {
+        description('Pipeline from the local git repo (/repo). Uses committed code only.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///repo') }
+                branch('*/feat/project-base')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
+  # Multibranch from GitHub: one sub-job per branch that contains a Jenkinsfile.
+  # Scans every 5 min (= polling, no webhook needed); new commits trigger a build.
+  - script: >
+      multibranchPipelineJob('gestionprojets-github') {
+        displayName('gestionprojets-github (multibranch)')
+        description('One pipeline per GitHub branch that has a Jenkinsfile.')
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('gestionprojets-github-src')
+                remote('https://github.com/meryaaam/3ACC2-DevOps.git')
+                credentialsId('github-creds')
+                traits {
+                  gitBranchDiscovery()
+                }
+              }
+            }
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        triggers {
+          periodicFolderTrigger {
+            interval('5m')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(5)
+          }
+        }
+      }
