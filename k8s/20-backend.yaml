@@ -30,6 +30,11 @@ spec:
         prometheus.io/port: "8080"
     spec:
       enableServiceLinks: false
+      # Wait until MySQL accepts connections (avoids a crash/restart on first start)
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z -w 2 mysql 3306; do echo waiting for mysql; sleep 3; done"]
       containers:
         - name: backend
           image: meryaaaaam/meryamchouaiti3acc2gestionprojets-backend:latest
@@ -56,6 +61,12 @@ spec:
           livenessProbe:
             httpGet: { path: /actuator/health/liveness, port: 8080 }
             periodSeconds: 20
+          # Keep serving a few seconds while the pod is removed from the Service
+          # endpoints, then Spring shuts down gracefully -> no 502 during updates
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 10"]
           resources:
             requests: { cpu: 250m, memory: 384Mi }
             limits:   { memory: 768Mi }
