@@ -19,6 +19,7 @@ USER jenkins
 COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
 RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
-# Configuration as Code
-COPY casc/ /var/jenkins_home/casc/
-ENV CASC_JENKINS_CONFIG=/var/jenkins_home/casc/jenkins.yaml
+# Configuration as Code — kept OUTSIDE /var/jenkins_home (a volume), otherwise the
+# volume would keep serving the first version and image rebuilds would be ignored
+COPY casc/ /opt/casc/
+ENV CASC_JENKINS_CONFIG=/opt/casc/jenkins.yaml

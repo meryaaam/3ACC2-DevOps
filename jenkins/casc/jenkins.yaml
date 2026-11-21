@@ -64,22 +64,39 @@ jobs:
           }
         }
       }
-  # Builds from GitHub — works once you push the Jenkinsfile
+  # Multibranch from GitHub: one sub-job per branch that contains a Jenkinsfile.
+  # Scans every 5 min (= polling, no webhook needed); new commits trigger a build.
   - script: >
-      pipelineJob('gestionprojets-github') {
-        description('Pipeline from GitHub.')
-        definition {
-          cpsScm {
-            scm {
+      multibranchPipelineJob('gestionprojets-github') {
+        displayName('gestionprojets-github (multibranch)')
+        description('One pipeline per GitHub branch that has a Jenkinsfile.')
+        branchSources {
+          branchSource {
+            source {
               git {
-                remote {
-                  url('https://github.com/meryaaam/3ACC2-DevOps.git')
-                  credentials('github-creds')
+                id('gestionprojets-github-src')
+                remote('https://github.com/meryaaam/3ACC2-DevOps.git')
+                credentialsId('github-creds')
+                traits {
+                  gitBranchDiscovery()
                 }
-                branch('*/feat/project-base')
               }
             }
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
             scriptPath('Jenkinsfile')
+          }
+        }
+        triggers {
+          periodicFolderTrigger {
+            interval('5m')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(5)
           }
         }
       }
