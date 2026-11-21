@@ -49,6 +49,7 @@ services:
       - "8085:8080"
     volumes:
       - jenkins_home:/var/jenkins_home
+      - jenkins_m2:/root/.m2   # Maven cache survives Jenkins rebuilds
       - /var/run/docker.sock:/var/run/docker.sock
       - ./:/repo:ro      # local repo for the "gestionprojets-local" job
     networks:
@@ -59,6 +60,7 @@ services:
 
 volumes:
   jenkins_home:
+  jenkins_m2:
   sonar_data:
   sonar_extensions:
   sonar_logs:
