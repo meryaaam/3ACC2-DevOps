@@ -1,0 +1,61 @@
+# Host ports avoid ones already used on this machine (8080, 3306 taken by other containers).
+#   Frontend : http://localhost:4200
+#   Backend  : http://localhost:8082
+#   MySQL    : localhost:3307 (root / root)
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: gp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - gp-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build: ./backend
+    image: gestionprojets-backend:latest
+    container_name: gp-backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8082:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - gp-net
+
+  frontend:
+    build: ./frontend
+    image: gestionprojets-frontend:latest
+    container_name: gp-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+    networks:
+      - gp-net
+
+volumes:
+  mysql_data:
+
+networks:
+  gp-net:
+    driver: bridge
