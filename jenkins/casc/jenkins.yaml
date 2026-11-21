@@ -38,6 +38,12 @@ credentials:
               username: "${GITHUB_USER}"
               password: "${GITHUB_TOKEN}"
               description: "GitHub personal access token"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "smtp-creds"
+              username: "${SMTP_USER:-}"
+              password: "${SMTP_PASSWORD:-}"
+              description: "Gmail SMTP (app password)"
 
 tool:
   jdk:
@@ -52,6 +58,20 @@ tool:
 unclassified:
   location:
     url: "http://localhost:8085/"
+    adminAddress: "${SMTP_USER:-}"          # "From" address (must be the Gmail account)
+
+  # Email notifications (Email Extension plugin) through Gmail SMTP + TLS
+  email-ext:
+    mailAccount:
+      address: "${SMTP_USER:-}"
+      smtpHost: "smtp.gmail.com"
+      smtpPort: "587"
+      useTls: true
+      credentialsId: "smtp-creds"
+    defaultRecipients: "${NOTIFY_EMAIL:-}"  # used by $DEFAULT_RECIPIENTS in the Jenkinsfile
+    defaultContentType: "text/html"
+    charset: "UTF-8"
+
   sonarGlobalConfiguration:
     buildWrapperEnabled: true
     installations:
@@ -78,20 +98,26 @@ jobs:
         }
       }
   # Multibranch from GitHub: one sub-job per branch that contains a Jenkinsfile.
-  # Scans every 5 min (= polling, no webhook needed); new commits trigger a build.
+  # GitHub Branch Source => a GitHub webhook (https://<ngrok>/github-webhook/)
+  # triggers a build instantly on push. The 1h scan is only a safety net.
   - script: >
       multibranchPipelineJob('gestionprojets-github') {
         displayName('gestionprojets-github (multibranch)')
-        description('One pipeline per GitHub branch that has a Jenkinsfile.')
+        description('One pipeline per GitHub branch that has a Jenkinsfile. Triggered by GitHub webhook.')
         branchSources {
           branchSource {
             source {
-              git {
+              github {
                 id('gestionprojets-github-src')
-                remote('https://github.com/meryaaam/3ACC2-DevOps.git')
+                repoOwner('meryaaam')
+                repository('3ACC2-DevOps')
+                repositoryUrl('https://github.com/meryaaam/3ACC2-DevOps')
+                configuredByUrl(true)
                 credentialsId('github-creds')
                 traits {
-                  gitBranchDiscovery()
+                  gitHubBranchDiscovery {
+                    strategyId(3)   // all branches
+                  }
                 }
               }
             }
@@ -104,7 +130,7 @@ jobs:
         }
         triggers {
           periodicFolderTrigger {
-            interval('5m')
+            interval('1h')
           }
         }
         orphanedItemStrategy {
