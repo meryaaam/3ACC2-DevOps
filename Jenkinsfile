@@ -17,7 +17,8 @@ pipeline {
         DH_USER        = "${params.DOCKERHUB_USER ?: 'meryaaaaam'}"
         BACKEND_IMAGE  = "${DH_USER}/${IMAGE_BASE}-backend"
         FRONTEND_IMAGE = "${DH_USER}/${IMAGE_BASE}-frontend"
-        IMAGE_TAG      = "${BUILD_NUMBER}"
+        // Unique per job: main-5, PR-3-2, local-6 ... (jobs never overwrite each other's tags)
+        IMAGE_TAG      = "${(env.BRANCH_NAME ?: 'local').replaceAll('[^A-Za-z0-9_.-]', '-')}-${BUILD_NUMBER}"
         // Tests need MySQL: Jenkins sits on the app network, so "mysql" resolves
         SPRING_DATASOURCE_URL = 'jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true'
     }
@@ -81,7 +82,14 @@ pipeline {
         }
 
         stage('Push to DockerHub') {
-            when { expression { params.PUSH_TO_DOCKERHUB } }
+            // Only main (or the local job, which has no BRANCH_NAME) publishes images.
+            // Pull requests (PR-*) stop after Docker build: unreviewed code is never published.
+            when {
+                allOf {
+                    expression { params.PUSH_TO_DOCKERHUB }
+                    expression { env.BRANCH_NAME == null || env.BRANCH_NAME == 'main' }
+                }
+            }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
                                                   usernameVariable: 'DOCKER_USER',
@@ -101,6 +109,10 @@ pipeline {
         }
 
         stage('Deploy') {
+            when { expression { env.BRANCH_NAME == null || env.BRANCH_NAME == 'main' } }
+            // One deploy at a time across ALL jobs: two parallel "compose up" runs
+            // would delete each other's containers ("No such container").
+            options { lock(resource: 'app-deploy') }
             steps {
                 // Uses the images built above (BACKEND_IMAGE / FRONTEND_IMAGE / IMAGE_TAG).
                 // Only the app services: prometheus/grafana bind-mount config files by

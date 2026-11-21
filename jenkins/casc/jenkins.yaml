@@ -97,13 +97,13 @@ jobs:
           }
         }
       }
-  # Multibranch from GitHub: one sub-job per branch that contains a Jenkinsfile.
+  # GitHub job: builds ONLY "main" and open pull requests (PR-*).
   # GitHub Branch Source => a GitHub webhook (https://<ngrok>/github-webhook/)
   # triggers a build instantly on push. The 1h scan is only a safety net.
   - script: >
       multibranchPipelineJob('gestionprojets-github') {
         displayName('gestionprojets-github (multibranch)')
-        description('One pipeline per GitHub branch that has a Jenkinsfile. Triggered by GitHub webhook.')
+        description('Builds main and open pull requests only. Triggered by GitHub webhook. Only main pushes to Docker Hub and deploys.')
         branchSources {
           branchSource {
             source {
@@ -115,8 +115,18 @@ jobs:
                 configuredByUrl(true)
                 credentialsId('github-creds')
                 traits {
+                  // Branches: only "main" survives the filter below
                   gitHubBranchDiscovery {
-                    strategyId(3)   // all branches
+                    strategyId(3)   // all branches (then filtered)
+                  }
+                  // Open pull requests from this repo -> jobs PR-1, PR-2, ...
+                  gitHubPullRequestDiscovery {
+                    strategyId(1)   // build the PR merged with its target branch
+                  }
+                  // Keep ONLY main + pull requests (no feature-branch jobs)
+                  headWildcardFilter {
+                    includes('main PR-*')
+                    excludes('')
                   }
                 }
               }

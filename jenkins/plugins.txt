@@ -12,3 +12,4 @@ junit
 timestamper
 ws-cleanup
 email-ext
+lockable-resources
