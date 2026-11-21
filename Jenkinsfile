@@ -7,14 +7,14 @@ pipeline {
     }
 
     parameters {
-        string(name: 'DOCKERHUB_USER', defaultValue: 'meryaaam', description: 'Docker Hub username (image namespace)')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'meryaaaaam', description: 'Docker Hub username (image namespace)')
         booleanParam(name: 'PUSH_TO_DOCKERHUB', defaultValue: true, description: 'Push images to Docker Hub (needs the dockerhub-creds credential)')
     }
 
     environment {
         // Image naming rule: [nomprenom][classe][nomProjet]
         IMAGE_BASE     = 'meryamchouaiti3acc2gestionprojets'
-        DH_USER        = "${params.DOCKERHUB_USER ?: 'meryaaam'}"
+        DH_USER        = "${params.DOCKERHUB_USER ?: 'meryaaaaam'}"
         BACKEND_IMAGE  = "${DH_USER}/${IMAGE_BASE}-backend"
         FRONTEND_IMAGE = "${DH_USER}/${IMAGE_BASE}-frontend"
         IMAGE_TAG      = "${BUILD_NUMBER}"
