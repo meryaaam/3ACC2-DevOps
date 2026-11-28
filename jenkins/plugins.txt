@@ -4,6 +4,7 @@ workflow-aggregator
 pipeline-stage-view
 git
 github
+github-branch-source
 credentials-binding
 sonar
 docker-workflow
@@ -11,3 +12,4 @@ junit
 timestamper
 ws-cleanup
 email-ext
+lockable-resources

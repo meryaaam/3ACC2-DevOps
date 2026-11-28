@@ -58,6 +58,24 @@ services:
       sonarqube:
         condition: service_healthy
 
+  # Public HTTPS tunnel to Jenkins for the GitHub webhook.
+  # Start:  docker compose -f docker-compose.ci.yml --profile tunnel up -d ngrok
+  # URL:    http://localhost:4040 (inspector) -> "Forwarding https://....ngrok-free.app"
+  ngrok:
+    image: ngrok/ngrok:3-alpine
+    container_name: gp-ngrok
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["http", "jenkins:8080", "--log", "stdout"]
+    env_file:
+      - ./jenkins.env      # NGROK_AUTHTOKEN
+    ports:
+      - "4040:4040"
+    networks:
+      - gp-net
+    depends_on:
+      - jenkins
+
 volumes:
   jenkins_home:
   jenkins_m2:
