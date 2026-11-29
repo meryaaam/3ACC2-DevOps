@@ -4,6 +4,8 @@
 jenkins:
   systemMessage: "Gestion Projets - CI/CD (Jenkins as Code)"
   numExecutors: 2
+  # Retry git checkout (e.g. a transient "Could not resolve host: github.com")
+  scmCheckoutRetryCount: 3
   securityRealm:
     local:
       allowsSignup: false

@@ -145,7 +145,16 @@ pipeline {
         fixed {
             script { notify('FIXED', '#1565c0', false) }     // first success after a failure
         }
-        always  { sh 'docker image prune -f || true' }
+        always {
+            // If checkout failed there is no workspace/node: skip cleanup instead of crashing
+            script {
+                try {
+                    sh 'docker image prune -f || true'
+                } catch (err) {
+                    echo "Cleanup skipped: ${err.class.simpleName}"
+                }
+            }
+        }
     }
 }
 
